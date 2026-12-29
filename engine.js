@@ -160,6 +160,23 @@
     return out;
   }
 
+  /* ---------- the maximum ----------
+     A 147 is one break of all 15 reds, each followed by the black, then the six colours in order, with no free ball
+     in it. Only that exact run counts: a break that reaches 147 any other way (a free ball, a red taken off) is not one. */
+  const MAX_BALLS = '17'.repeat(15) + '234567';
+  const isMaximum = f => !!f && f.brk === 147 && !f.fbRun && Array.isArray(f.brkBalls) && f.brkBalls.join('') === MAX_BALLS;
+  // every maximum in a match state or a saved match, from the frame logs, oldest first: [{ p, n }]
+  function maximums(x) {
+    const out = [];
+    for (const r of (x && x.results) || []) {
+      if (!r || !Array.isArray(r.log)) continue;
+      for (const v of r.log) if (Array.isArray(v) && String(v[2]) === MAX_BALLS) out.push({ p: v[0] ? 1 : 0, n: r.n });
+    }
+    const f = x && x.frame;
+    if (f && !f.over && isMaximum(f)) out.push({ p: f.turn ? 1 : 0, n: x.frameNo });
+    return out;
+  }
+
   // What the player at the table must hit next.
   function ballOn(f) {
     if (f.over) return null;
@@ -208,8 +225,9 @@
 
   // Frame is decided: award it and check the match.
   function finishFrame(m, winner, end) {
-    const f = m.frame;
+    const f = m.frame, fb = !!f.fbRun;
     if (end !== null) logVisit(m, end || 'w');
+    f.fbRun = fb; // the winning break stays on show, so keep whether it began with a free ball
     countBreak(m);
     f.over = true; f.winner = winner;
     const r = { n: m.frameNo, w: winner, s: f.scores.slice(), hb: f.hb.slice() };
@@ -414,5 +432,5 @@
   }
 
   root.SnookerEngine = { BALLS, RED_COUNTS, newMatch, newFrame, apply, ballOn, remaining, canPot, fix, Store,
-    visitPoints, replay, running, packHist, unpackHist, shotsOf, shotStats, addShot, shotRates, mkShot, matchFrames };
+    visitPoints, replay, running, packHist, unpackHist, shotsOf, shotStats, addShot, shotRates, mkShot, matchFrames, isMaximum, maximums, MAX_BALLS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -529,6 +529,49 @@ kbd{font:600 12px/1 var(--ui);border:1px solid var(--line2);border-bottom-width:
 .cele .ct{color:var(--win);font-weight:600;font-size:clamp(16px,4.6vmin,56px)}
 .cele .cn{font-weight:800;font-size:clamp(64px,30vmin,360px);line-height:.9;color:var(--ivory);text-shadow:0 1vmin 4vmin rgba(244,213,141,.35)}
 .cele .cw{font-weight:600;font-size:clamp(18px,5.4vmin,68px);overflow-wrap:anywhere;max-width:88vw;margin-inline:auto}
+/* the maximum: the Crucible moment. Everything rests in its final place, so with reduced motion it's the same card, still */
+.cele.max{pointer-events:auto;cursor:pointer;z-index:40;background:radial-gradient(55% 50% at 50% 42%,#2b1e06,#030705 72%);animation:fadein .5s both}
+.cele.max.out{pointer-events:none}
+.mxrays{position:absolute;left:50%;top:44%;width:180vmax;height:180vmax;margin:-90vmax;background:repeating-conic-gradient(from 0deg,rgba(244,213,141,.08) 0 5deg,transparent 5deg 15deg);
+  -webkit-mask:radial-gradient(closest-side,#000 12%,transparent 72%);mask:radial-gradient(closest-side,#000 12%,transparent 72%);animation:spin 48s linear infinite,fadein 1.4s 1.7s both}
+.mxflash{position:absolute;inset:0;background:radial-gradient(42% 40% at 50% 44%,rgba(255,246,220,.95),rgba(244,213,141,.25) 45%,transparent 72%);opacity:0;animation:flash 1.2s ease-out 1.85s both}
+.mxfx{position:absolute;inset:0;overflow:hidden}
+.mxfx .cf{position:absolute;top:-5vh;left:var(--x);width:clamp(5px,1vmin,14px);height:clamp(9px,1.9vmin,26px);border-radius:2px;background:var(--c);opacity:0;animation:fall var(--du) linear var(--dl) 2 both}
+.mxfx .fw{position:absolute;width:0;height:0}
+.mxfx .fw i{position:absolute;width:clamp(3px,.8vmin,10px);height:clamp(3px,.8vmin,10px);margin:-.4vmin;border-radius:50%;background:var(--c);box-shadow:0 0 1vmin var(--c);opacity:0;animation:spark 1.4s cubic-bezier(.1,.75,.3,1) var(--dl) 2 both}
+.cele.max .burst{top:44%}
+.cele.max .p{width:4.2vmin;height:4.2vmin;margin:-2.1vmin}
+.mxc{position:relative;display:grid;justify-items:center;gap:clamp(4px,1.5vmin,22px);text-align:center;padding:0 6vw;max-width:100%;animation:shake .55s 1.85s both}
+.mxt{color:var(--win);font-weight:700;text-transform:uppercase;letter-spacing:.34em;padding-left:.34em;font-size:clamp(13px,3.4vmin,46px);animation:track 1.5s var(--ease) .15s both}
+.mxn{display:flex;gap:.015em;font-weight:800;font-size:clamp(72px,min(34vmin,30vh),420px);line-height:.86;filter:drop-shadow(0 .05em .12em rgba(244,213,141,.35))}
+.mxn span{color:var(--win);animation:stamp .6s cubic-bezier(.2,1.35,.4,1) both}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  .mxn span{color:transparent;-webkit-background-clip:text;background-clip:text;
+    background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.8) 50%,transparent 58%) -160% 0/260% 100% no-repeat,linear-gradient(180deg,#fff7de 0%,#f4d58d 36%,#c3923a 60%,#f9e3a6 86%,#e8c06a 100%);
+    -webkit-background-clip:text;background-clip:text;animation:stamp .6s cubic-bezier(.2,1.35,.4,1) both,shine 3.4s ease-in-out infinite}
+}
+.mxn span:nth-child(1){animation-delay:1.5s,2.6s}
+.mxn span:nth-child(2){animation-delay:1.68s,2.75s}
+.mxn span:nth-child(3){animation-delay:1.85s,2.9s}
+.mxw{font-weight:700;font-size:clamp(18px,5.2vmin,66px);line-height:1.1;overflow-wrap:anywhere;max-width:88vw;animation:rise .8s var(--ease) 2.2s both}
+.mxtrail{display:flex;align-items:center;justify-content:center;gap:clamp(2px,.7vmin,10px)}
+.mxtrail .pr,.mxtrail .cols{display:grid;gap:clamp(1px,.45vmin,6px)}
+.mxtrail .cols{grid-auto-flow:column;margin-left:clamp(4px,1.2vmin,16px)}
+.mxtrail .b{width:clamp(8px,min(2.6vmin,4.2vw),30px);height:clamp(8px,min(2.6vmin,4.2vw),30px);box-shadow:0 0 .5em rgba(244,213,141,.35);animation:pop .3s var(--ease) both}
+.mxs{color:var(--mute);font-size:clamp(13px,2.7vmin,34px);animation:rise .8s var(--ease) 2.45s both}
+.mxgo{min-height:clamp(44px,6.4vmin,76px);font-size:clamp(15px,2.4vmin,30px);padding:0 clamp(18px,3vmin,40px);margin-top:clamp(2px,1vmin,14px);color:var(--win);background:rgba(244,213,141,.1);border-color:rgba(244,213,141,.45);animation:rise .8s var(--ease) 2.9s both}
+.mxb{display:inline-block;font-family:var(--num);font-weight:700;font-size:13px;line-height:1;padding:3px 8px 2px;border-radius:999px;margin-right:7px;vertical-align:1px;color:#1d1405;background:linear-gradient(180deg,#fbe7b0,#d6a94e)}
+.frames>button.mx{border-color:rgba(244,213,141,.6);background:rgba(244,213,141,.12)}
+.frames>button.mx small{color:var(--win)}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flash{0%{opacity:0}8%{opacity:1}100%{opacity:0}}
+@keyframes fall{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--sw),115vh) rotate(var(--rt));opacity:.85}}
+@keyframes spark{0%{transform:rotate(var(--a)) translateX(0) scale(1.2);opacity:1}70%{opacity:1}100%{transform:rotate(var(--a)) translateX(clamp(40px,15vmin,220px)) scale(.3);opacity:0}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-.7vmin,.5vmin)}40%{transform:translate(.7vmin,-.4vmin)}60%{transform:translate(-.5vmin,-.2vmin)}80%{transform:translate(.3vmin,.2vmin)}}
+@keyframes stamp{0%{transform:scale(2.8);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}
+@keyframes shine{0%,35%{background-position:-160% 0,0 0}100%{background-position:260% 0,0 0}}
+@keyframes track{from{letter-spacing:1em;opacity:0}}
+@keyframes pop{from{transform:scale(0);opacity:0}}
 @keyframes fly{0%{transform:translate(0,0) scale(.2);opacity:0}15%{opacity:1}70%{opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 22vmin)) scale(var(--s));opacity:0}}
 @keyframes popin{from{transform:scale(.7);opacity:0}}
 @keyframes fadein{from{opacity:0}}

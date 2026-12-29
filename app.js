@@ -56,9 +56,46 @@ const Sound = (() => {
     big: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.5, 'triangle', 0.06)),
     frame: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.14, 0.9, 'sine', 0.08)),
     applause,
+    maximum,
   };
+  // a brass-like note: a bright saw wave through a filter that opens as it's blown
+  function brass(f, at, dur, vol) {
+    const c = ac(); if (!c) return;
+    const t = c.currentTime + at, o = c.createOscillator(), o2 = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+    o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.setValueAtTime(f, t); o2.frequency.setValueAtTime(f * 1.004, t);
+    lp.type = 'lowpass'; lp.Q.value = 1.2; lp.frequency.setValueAtTime(f * 1.2, t); lp.frequency.exponentialRampToValueAtTime(f * 6, t + 0.08); lp.frequency.exponentialRampToValueAtTime(f * 3, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.035, t + 0.04); g.gain.setValueAtTime(vol || 0.035, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(lp); o2.connect(lp); lp.connect(g).connect(c.destination); o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }
+  // a deep drum hit, as the 147 lands
+  function boom(at) {
+    const c = ac(); if (!c) return;
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.9);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.4);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 1.5);
+  }
+  // someone in the crowd whistling
+  function whistle(at) {
+    const c = ac(); if (!c) return;
+    const t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(), f = 1700 + Math.random() * 500;
+    o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.45, t + 0.32); o.frequency.exponentialRampToValueAtTime(f * 1.2, t + 0.5);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.03, t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.6);
+  }
+  // The maximum: the break replayed as 36 quick pots, a drum hit as 147 lands, a fanfare, then a long ovation.
+  function maximum() {
+    if (!ac()) return;
+    for (let i = 0; i < 36; i++) clack(0.1 + i * 0.045, 2100 + i * 45);
+    const T = 1.85;
+    boom(T);
+    [[262, 330, 392], [294, 370, 440], [330, 415, 494], [392, 494, 587, 784]].forEach((ch, i) =>
+      ch.forEach(f => brass(f, T + i * 0.3, i === 3 ? 2.6 : 0.34, i === 3 ? 0.03 : 0.026)));
+    applause(10, T + 0.2);
+    [0.8, 1.6, 2.1, 3.3, 4.4].forEach(d => whistle(T + d));
+  }
   // A crowd clapping, built from hundreds of short noise bursts (no recording, so no licence to track).
-  function applause(secs) {
+  function applause(secs, at) {
     const c = ac(); if (!c) return;
     const dur = secs || 4.5, sr = c.sampleRate, len = Math.floor(sr * dur), buf = c.createBuffer(2, len, sr);
     for (let ch = 0; ch < 2; ch++) {
@@ -76,7 +113,7 @@ const Sound = (() => {
         }
       }
     }
-    const src = c.createBufferSource(), hp = c.createBiquadFilter(), pk = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+    const src = c.createBufferSource(), hp = c.createBiquadFilter(), pk = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (at || 0);
     src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 500; pk.type = 'peaking'; pk.frequency.value = 2200; pk.gain.value = 5; pk.Q.value = 0.8;
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.25); g.gain.setValueAtTime(0.55, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(hp).connect(pk).connect(g).connect(c.destination); src.start(t);
@@ -118,6 +155,57 @@ function celebrate(host, o) { // o: { title, num, name }
   setTimeout(() => el.remove(), (o.ms || 5200) + 700);
 }
 
+// ---------- the maximum: bigger than a century. The break replays ball by ball, 147 lands, the crowd stands ----------
+// Stays until tapped or a key is pressed, or o.ms has passed. With reduced motion it's the same card, still.
+const MAX_FX = ['#f4d58d', '#ffe9b0', '#c8102e', '#f5c400', '#0f8a3c', '#1560bd', '#f08cb4', '#f5f0e4'];
+function maximum(host, o) { // o: { name, sub, ms }
+  if (!host) return;
+  document.querySelectorAll('.cele.max').forEach(x => x.remove()); // one at a time, wherever it was shown
+  host.querySelector(':scope > .cele')?.remove();
+  const el = document.createElement('div');
+  el.className = 'cele max'; el.setAttribute('role', 'status');
+  const r = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+  let fx = '';
+  if (!reduced()) {
+    const confetti = Array.from({ length: 70 }, (_, i) => '<i class="cf" style="--x:' + r(0, 100) + '%;--dl:' + r(1.9, 4.6) + 's;--du:' + r(2.8, 5) + 's;--rt:' + r(-720, 720) + 'deg;--sw:' + r(-12, 12) + 'vw;--c:' + MAX_FX[i % MAX_FX.length] + '"></i>').join('');
+    const bursts = [[22, 28, 2.0], [78, 24, 2.35], [50, 14, 2.7], [16, 64, 3.4], [84, 62, 3.8], [36, 20, 5.2], [66, 70, 6.1]].map(([x, y, d], k) =>
+      '<span class="fw" style="left:' + x + '%;top:' + y + '%;--dl:' + d + 's;--c:' + MAX_FX[k % MAX_FX.length] + '">' + Array.from({ length: 16 }, (_, i) => '<i style="--a:' + (i * 22.5) + 'deg"></i>').join('') + '</span>').join('');
+    const colours = [1, 7, 1, 7, 2, 3, 4, 5, 6, 7];
+    const balls = Array.from({ length: 36 }, (_, i) => {
+      const a = (i / 36) * Math.PI * 2 + Math.random() * 0.25, d = 30 + Math.random() * 30;
+      return ball(colours[i % colours.length], 'p').replace('style="', 'style="--dx:' + (Math.cos(a) * d).toFixed(1) + 'vmin;--dy:' + (Math.sin(a) * d - 8).toFixed(1) + 'vmin;--t:' + r(1.1, 1.9) + 's;animation-delay:1.85s;--s:' + r(0.6, 1.4) + ';');
+    }).join('');
+    fx = '<div class="mxfx" aria-hidden="true">' + confetti + bursts + '</div><div class="burst" aria-hidden="true">' + balls + '</div>';
+  }
+  el.innerHTML = '<div class="mxrays" aria-hidden="true"></div><div class="mxflash" aria-hidden="true"></div>' + fx +
+    '<div class="mxc"><div class="mxt">Maximum break</div><div class="mxn num" aria-label="147"><span>1</span><span>4</span><span>7</span></div>' +
+    '<div class="mxw"></div><div class="mxtrail" aria-hidden="true"></div><div class="mxs"></div>' +
+    '<button type="button" class="btn mxgo">Continue</button></div>';
+  el.querySelector('.mxw').textContent = o.name || '';
+  el.querySelector('.mxs').textContent = o.sub || '15 reds, 15 blacks, all six colours';
+  el.querySelector('.mxtrail').innerHTML = trailHTML();
+  const close = () => { if (el._gone) return; el._gone = true; el.classList.add('out'); setTimeout(() => el.remove(), 800); };
+  el._close = close;
+  el.addEventListener('click', close);
+  host.appendChild(el);
+  setTimeout(close, o.ms || 15000);
+  return el;
+}
+// 15 red-and-black pairs, then the six colours, each lighting up in the order it was potted
+function trailHTML() {
+  const at = i => 'animation-delay:' + (0.1 + i * 0.045).toFixed(3) + 's;';
+  const b = (v, i) => ball(v).replace('style="', 'style="' + at(i));
+  let h = '', i = 0;
+  for (let k = 0; k < 15; k++) { h += '<span class="pr">' + b(1, i++) + b(7, i++) + '</span>'; }
+  return h + '<span class="cols">' + [2, 3, 4, 5, 6, 7].map(v => b(v, i++)).join('') + '</span>';
+}
+const closeMaximum = () => { const x = document.querySelector('.cele.max:not(.out)'); if (x && x._close) { x._close(); return true; } return false; };
+// the first key press only closes it, so a key meant for the next shot doesn't score while it's up
+addEventListener('keydown', e => {
+  if (['Shift', 'Control', 'Alt', 'Meta', 'Tab'].includes(e.key) || e.ctrlKey || e.metaKey || !document.querySelector('.cele.max:not(.out)')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); closeMaximum();
+}, true);
+
 // ---------- what just happened (for sound, haptics and the TV's big moments) ----------
 // Compares two match states. Ignores undo, so a step back never replays a moment.
 function effects(a, b) {
@@ -131,7 +219,7 @@ function effects(a, b) {
   else if (fa.afterFoul && !fb.afterFoul && sb > sa && /free ball/.test(b.last || '')) out.push({ t: 'free', p: fb.turn });
   else if (sb > sa && fb.brk > fa.brk) { // points added to a running break (several may arrive at once)
     if (fb.brkBalls.length > fa.brkBalls.length) out.push({ t: 'pot', v: fb.brkBalls[fb.brkBalls.length - 1], brk: fb.brk, p: fb.turn });
-    if (fb.brk === 147) out.push({ t: 'max', p: fb.turn });
+    if (E.isMaximum(fb)) out.push({ t: 'max', p: fb.turn }); // only the real thing: 15 reds and blacks, then the colours
     else for (const m of [100, 50]) if (fa.brk < m && fb.brk >= m) { out.push({ t: 'mile', m, brk: fb.brk, p: fb.turn }); break; }
   }
   if (!fa.over && fb.over) out.push({ t: 'frame', w: fb.winner });
@@ -207,15 +295,22 @@ function run(action) {
   feel(lastFx, action, m);
   commit();
 }
+const maxSub = m => 'Frame ' + m.frameNo + ' · 15 reds, 15 blacks, all six colours';
 // sound and haptics on the device keeping score
 function feel(fx, action, m) {
   const has = t => fx.find(x => x.t === t);
+  if (has('max')) { // it always ends the frame too, but the frame can wait
+    buzz([60, 40, 60, 40, 60, 40, 220, 90, 400]);
+    if (prefs.sound) Sound.maximum();
+    if (view !== 'solo') maximum(document.body, { name: m.names[has('max').p], sub: maxSub(m) }); // on this screen the board shows it
+    return;
+  }
   if (has('match') || has('frame')) { buzz([40, 60, 120]); if (prefs.sound) Sound.frame(); toast(m.matchOver ? m.names[m.matchWinner] + ' wins the match' : m.frame.winner === null ? 'Frame ended level' : m.names[m.frame.winner] + ' wins the frame'); return; }
-  if (has('max') || has('mile')) {
-    const x = has('max') || has('mile'), cent = x.t === 'max' || x.m === 100;
+  if (has('mile')) {
+    const x = has('mile'), cent = x.m === 100;
     buzz(cent ? [30, 50, 30, 50, 30, 50, 120] : [15, 40, 15, 40, 40]);
     if (prefs.sound) { if (cent) Sound.applause(4); else Sound.big(); }
-    if (cent) celebrate(document.body, { title: x.t === 'max' ? 'Maximum' : 'Century break', num: x.t === 'max' ? 147 : x.brk, name: m.names[x.p], ms: 2600 });
+    if (cent) celebrate(document.body, { title: 'Century break', num: x.brk, name: m.names[x.p], ms: 2600 });
     else toast(x.brk + ' break');
   }
   else if (has('foul')) { buzz([50, 40, 50]); if (prefs.sound) Sound.foul(); }
@@ -450,10 +545,14 @@ $('suForm').addEventListener('submit', e => {
   location.hash = '#' + suFor;
 });
 const avg = st => st && st.breaks ? (st.brkPts / st.breaks).toFixed(1) : '–';
+// each player's maximums in a match, and the gold badge a match with one keeps for good
+const maxCount = x => { const c = [0, 0]; for (const k of E.maximums(x)) c[k.p]++; return c; };
+const mxBadge = n => n ? '<span class="mxb" title="Maximum break">147' + (n > 1 ? ' \u00d7' + n : '') + '</span>' : '';
 function statsTable(x) { // x: a match state or a saved match
   const st = x.stats || [{}, {}], pts = p => (x.results || []).reduce((a, r) => a + (r.s[p] || 0), 0) + (x.live ? x.live.s[p] : 0);
+  const mx = maxCount(x);
   const rows = [['Frames won', p => x.frames[p]], ['Points', pts], ['Highest break', p => x.highBreak[p]], ['50+ breaks', p => st[p].b50 | 0], ['Centuries', p => st[p].b100 | 0],
-    ['Average break', p => avg(st[p])], ['Balls potted', p => st[p].pots | 0], ['Free balls', p => st[p].freeBalls | 0], ['Safeties', p => st[p].safeties | 0],
+    ...(mx[0] || mx[1] ? [['Maximums', p => mx[p]]] : []), ['Average break', p => avg(st[p])], ['Balls potted', p => st[p].pots | 0], ['Free balls', p => st[p].freeBalls | 0], ['Safeties', p => st[p].safeties | 0],
     ['Fouls', p => (st[p].fouls | 0) + ((st[p].pen | 0) ? ' <small>(' + st[p].pen + '\u00a0pts)</small>' : ''), 1], ['Misses called', p => st[p].misses | 0]];
   return '<div><table class="stbl"><colgroup><col class="k"><col><col></colgroup><thead><tr><th></th><th title="' + esc(x.names[0]) + '">' + esc(x.names[0]) + '</th><th title="' + esc(x.names[1]) + '">' + esc(x.names[1]) + '</th></tr></thead><tbody>' +
     rows.map(([l, f, html]) => { const c = p => html ? f(p) : esc(f(p)); return '<tr><td>' + l + '</td><td>' + c(0) + '</td><td>' + c(1) + '</td></tr>'; }).join('') + '</tbody></table></div>';
@@ -499,12 +598,13 @@ function careers() {
       const name = String(x.names[p] || '').trim(); if (plainName(name)) return;
       const k = name.toLocaleLowerCase();
       let c = by.get(k);
-      if (!c) by.set(k, c = { name, matches: 0, won: 0, frames: 0, played: 0, hb: 0, b50: 0, b100: 0, breaks: 0, brkPts: 0, sh: E.mkShot() });
+      if (!c) by.set(k, c = { name, matches: 0, won: 0, frames: 0, played: 0, hb: 0, b50: 0, b100: 0, mx: 0, breaks: 0, brkPts: 0, sh: E.mkShot() });
       const st = (x.stats || [])[p] || {};
       c.matches++; if (win === p) c.won++;
       c.frames += (x.frames || [])[p] | 0; c.played += (x.results || []).filter(r => r && (r.w === 0 || r.w === 1)).length;
       c.hb = Math.max(c.hb, (x.highBreak || [])[p] | 0); c.b50 += st.b50 | 0; c.b100 += st.b100 | 0; c.breaks += st.breaks | 0; c.brkPts += st.brkPts | 0;
       E.addShot(c.sh, sh.players[p]);
+      c.mx += maxCount(x)[p];
     });
   }
   return [...by.values()].sort((a, b) => b.matches - a.matches || a.name.localeCompare(b.name)).slice(0, 24);
@@ -518,9 +618,10 @@ function renderPlayers() {
       ['Average break', c.breaks ? (c.brkPts / c.breaks).toFixed(1) : '–', ''], ['Highest break', String(c.hb), ''],
       ['Points per visit', dec1(r.perVisit), ''], ['Scoring visits', pct(r.scoringVisits), of(c.sh.scoring, c.sh.visits)],
       ['50+ breaks', String(c.b50), ''], ['Centuries', String(c.b100), ''],
-      ['Black after a red', pct(r.blackOnRed), of(c.sh.blackOnRed, c.sh.onRed)], ['Fouls', String(c.sh.fouls), c.sh.pen ? c.sh.pen + ' points given away' : '']];
+      ['Black after a red', pct(r.blackOnRed), of(c.sh.blackOnRed, c.sh.onRed)], ['Fouls', String(c.sh.fouls), c.sh.pen ? c.sh.pen + ' points given away' : ''],
+      ...(c.mx ? [['Maximums', String(c.mx), '147 breaks']] : [])];
     return '<details class="mcard pcard"><summary><span class="who">' + esc(c.name) + '</span><span class="res num">' + esc(pct(r.pot)) + '<small>pots</small></span>' +
-      '<span class="when">' + c.matches + (c.matches === 1 ? ' match' : ' matches') + ', ' + c.won + ' won · ' + c.frames + ' of ' + c.played + ' frames</span></summary>' +
+      '<span class="when">' + mxBadge(c.mx) + c.matches + (c.matches === 1 ? ' match' : ' matches') + ', ' + c.won + ' won · ' + c.frames + ' of ' + c.played + ' frames</span></summary>' +
       '<div class="ptiles">' + tiles.map(([l, v, d]) => '<div><b class="num">' + esc(v) + '</b><span>' + l + '</span>' + (d ? '<small>' + esc(d) + '</small>' : '') + '</div>').join('') + '</div>' +
       '<p class="shn">Shot figures come from frames scored since shot tracking began. ' + SHOT_NOTE + '</p></details>';
   }).join('');
@@ -534,12 +635,12 @@ function framesRow(x, card) {
   const rs = x.results || [], live = card === 'now' ? inPlay(x) : null;
   if (!rs.length && !live) return '';
   let any = false;
-  const chip = (k, n, sc, extra, d) => {
+  const chip = (k, n, sc, extra, d, mx) => {
     any = true; tlData[card + ':' + k] = d;
-    return '<button type="button" data-tl="' + card + ':' + k + '" aria-expanded="false" aria-controls="tl-' + card + '" aria-label="Frame ' + n + ', ' + sc + (extra ? ', in play' : '') + '. Show visit by visit">' +
-      '<span class="num">' + sc + '</span>' + (extra ? '<small>now</small>' : '') + '</button>';
+    return '<button type="button"' + (mx ? ' class="mx"' : '') + ' data-tl="' + card + ':' + k + '" aria-expanded="false" aria-controls="tl-' + card + '" aria-label="Frame ' + n + ', ' + sc + (extra ? ', in play' : '') + (mx ? ', a maximum break' : '') + '. Show visit by visit">' +
+      '<span class="num">' + sc + '</span>' + (extra ? '<small>now</small>' : mx ? '<small>Max</small>' : '') + '</button>';
   };
-  const html = rs.map((r, i) => Array.isArray(r.log) ? chip(i, r.n, r.s[0] + '–' + r.s[1], false, { names: x.names, n: r.n, log: r.log, res: r })
+  const html = rs.map((r, i) => Array.isArray(r.log) ? chip(i, r.n, r.s[0] + '–' + r.s[1], false, { names: x.names, n: r.n, log: r.log, res: r }, E.maximums({ results: [r] }).length > 0)
     : '<span title="Frame ' + r.n + '">' + r.s[0] + '–' + r.s[1] + '</span>').join('') +
     (live ? chip('live', x.frameNo, live.scores[0] + '–' + live.scores[1], true, { names: x.names, n: x.frameNo, log: live.log, run: E.running(live), now: live.scores }) : '');
   return '<div class="frames">' + html + '</div>' + (any ? '<p class="tlhint">Tap a frame to see it visit by visit.</p><div class="tl" id="tl-' + card + '" hidden></div>' : '');
@@ -622,13 +723,13 @@ function renderHistory() {
   tlData = {};
   const nowM = Object.assign({}, m, { live: m.frame.over ? null : { s: m.frame.scores, n: m.frameNo } });
   $('histNow').innerHTML = hasProgress(m) ? '<h3>' + (m.matchOver ? 'Last match' : 'This match') + '</h3><div class="mcard">' +
-    '<div class="who">' + esc(m.names[0]) + ' v ' + esc(m.names[1]) + '</div><div class="when">Frames ' + m.frames[0] + '–' + m.frames[1] + ' · Best of ' + m.bestOf + ' · ' + (m.reds || 15) + ' reds' + (m.matchOver ? '' : ' · frame ' + m.frameNo + ' in play') + '</div>' +
+    '<div class="who">' + esc(m.names[0]) + ' v ' + esc(m.names[1]) + '</div><div class="when">' + mxBadge(E.maximums(m).length) + 'Frames ' + m.frames[0] + '–' + m.frames[1] + ' · Best of ' + m.bestOf + ' · ' + (m.reds || 15) + ' reds' + (m.matchOver ? '' : ' · frame ' + m.frameNo + ' in play') + '</div>' +
     framesRow(m, 'now') + statsTable(nowM) + shotPanel(m) + shareBtn('now') + '</div>' : '';
   $('histPlayers').innerHTML = renderPlayers();
   const list = histShown = (LS.get('snk.history') || []).filter(x => x && x.names && x.id !== m.started);
   $('histList').innerHTML = '<h3>Past matches</h3>' + (list.length ? list.map((x, i) => '<details class="mcard"><summary><span class="who">' +
     (x.winner === 0 ? '<span class="w">' + esc(x.names[0]) + '</span>' : esc(x.names[0])) + ' v ' + (x.winner === 1 ? '<span class="w">' + esc(x.names[1]) + '</span>' : esc(x.names[1])) +
-    '</span><span class="res num">' + x.frames[0] + '–' + x.frames[1] + '</span><span class="when">' + dateText(x.ended) + ' · Best of ' + x.bestOf + ' · ' + x.reds + ' reds' + (x.matchOver ? '' : ' · unfinished') + '</span></summary>' +
+    '</span><span class="res num">' + x.frames[0] + '–' + x.frames[1] + '</span><span class="when">' + mxBadge(E.maximums(x).length) + dateText(x.ended) + ' · Best of ' + x.bestOf + ' · ' + x.reds + ' reds' + (x.matchOver ? '' : ' · unfinished') + '</span></summary>' +
     framesRow(x, 'p' + i) + statsTable(x) + shotPanel(x) + shareBtn(i) + '</details>').join('') : '<p class="empty">Finished matches show here, with each player\u2019s stats. They stay on this device.</p>');
   $('histPrac').innerHTML = practiceSection();
 }
@@ -767,8 +868,11 @@ function drillAct(a) {
   if (a.t === 'pot') { buzz(10); if (prefs.sound) Sound.pot(d.value || a.v); } else { buzz(14); if (prefs.sound) Sound.end(); }
   if (d.kind === 'break') { // a century in practice gets the same cheer as in a match
     const b0 = P.points(s0), b1 = P.points(s);
-    if ((b0 < 100 && b1 >= 100) || (b1 === 147 && b0 < 147)) {
-      celebrate(document.body, { title: b1 === 147 ? 'Maximum' : 'Century break', num: b1, name: d.name, ms: 2600 });
+    if (b1 === 147 && b0 < 147) {
+      maximum(document.body, { name: d.name, sub: 'In practice · 15 reds, 15 blacks, all six colours', ms: 12000 });
+      buzz([60, 40, 60, 40, 60, 40, 220, 90, 400]); if (prefs.sound) Sound.maximum();
+    } else if (b0 < 100 && b1 >= 100) {
+      celebrate(document.body, { title: 'Century break', num: b1, name: d.name, ms: 2600 });
       buzz([30, 50, 30, 50, 30, 50, 120]); if (prefs.sound) Sound.applause(4);
     }
   }
@@ -933,9 +1037,11 @@ function Board(root) {
       // moments
       const fx = o.quiet ? [] : effects(prev, m);
       const has = t => fx.find(x => x.t === t);
-      if (has('match')) { moment(m, 'match'); if (sound) Sound.frame(); }
-      else if (has('frame')) { moment(m, 'frame', has('max') ? 'Maximum 147 · ' : ''); if (sound) { Sound.frame(); if (has('max') || (has('mile') && has('mile').m === 100)) Sound.applause(5); } }
-      else if (has('max')) { celebrate(el, { title: 'Maximum', num: 147, name: m.names[has('max').p], ms: 7000 }); if (sound) Sound.applause(6); }
+      const max = has('max');
+      if (max) { maximum(el, { name: m.names[max.p], sub: maxSub(m), ms: 24000 }); if (sound) Sound.maximum(); } // the frame or match moment waits underneath
+      if (has('match')) { moment(m, 'match', max ? 'Maximum 147 · ' : ''); if (sound && !max) Sound.frame(); }
+      else if (has('frame')) { moment(m, 'frame', max ? 'Maximum 147 · ' : ''); if (sound && !max) { Sound.frame(); if (has('mile') && has('mile').m === 100) Sound.applause(5); } }
+      else if (max) { /* its own sound is already playing */ }
       else if (has('mile')) {
         const x = has('mile');
         if (x.m === 100) { celebrate(el, { title: 'Century break', num: x.brk, name: m.names[x.p] }); if (sound) Sound.applause(5); }
@@ -944,7 +1050,7 @@ function Board(root) {
       else if (has('foul')) { const x = has('foul'); banner((x.miss ? 'Foul and a miss · ' : 'Foul · ') + x.pen + ' to ' + m.names[x.to], 'foul'); if (sound) Sound.foul(); }
       else if (has('free')) { banner('Free ball · ' + m.names[has('free').p], 'gold', 3000); if (sound) Sound.pot(1); }
       else if (has('pot') && sound) Sound.pot(has('pot').v);
-      if (has('newFrame') || (prev && !m.matchOver && !f.over && (prev.matchOver || prev.frame.over))) { momentEl.classList.remove('on'); bannerEl.classList.remove('on'); }
+      if (has('newFrame') || (prev && !m.matchOver && !f.over && (prev.matchOver || prev.frame.over))) { momentEl.classList.remove('on'); bannerEl.classList.remove('on'); el.querySelector(':scope > .cele.max')?._close?.(); }
       prev = JSON.parse(JSON.stringify(m));
     },
   };
@@ -966,7 +1072,7 @@ function sanitize(x) {
     frameNo: n(x.frameNo, 1, 999), highBreak: s(x.highBreak).slice(0, 2).map(v => n(v, 0, 999)), matchOver: !!x.matchOver, matchWinner: x.matchWinner === 1 ? 1 : 0,
     last: String(x.last ?? '').slice(0, 80),
     frame: { scores: s(f.scores).slice(0, 2).map(v => n(v, 0, 999)), reds: n(f.reds, 0, 15), turn: f.turn === 1 ? 1 : 0, onColour: !!f.onColour, colour: n(f.colour, 2, 7), phase,
-      brk: n(f.brk, 0, 999), brkBalls: (Array.isArray(f.brkBalls) ? f.brkBalls : []).slice(-40).map(v => n(v, 1, 7)), over: !!f.over,
+      brk: n(f.brk, 0, 999), fbRun: !!f.fbRun, brkBalls: (Array.isArray(f.brkBalls) ? f.brkBalls : []).slice(-40).map(v => n(v, 1, 7)), over: !!f.over,
       winner: f.winner === 0 || f.winner === 1 ? f.winner : null, fouls: n(f.fouls, 0, 9999), afterFoul: !!f.afterFoul } };
 }
 
