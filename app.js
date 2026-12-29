@@ -802,7 +802,7 @@ const BOARD = '<div class="board">' +
   '</section>' +
   '<section class="binfo"><div class="brkp" data-k="brkp"><small data-k="brkl">Break</small><div class="v"><span data-k="brk">–</span><span class="dots" data-k="dots"></span></div></div>' +
     '<div><small>Ball on</small><div class="v" data-k="on"></div></div><div><small>Remaining</small><div class="v" data-k="rem"></div></div><div><small data-k="rl">Reds left</small><div class="v" data-k="rv"></div></div></section>' +
-  '<footer class="tbl"><span class="left"><span class="rack" data-k="rack" aria-label="Balls on the table"></span><span class="chip" data-k="chip"></span></span><span class="tick" data-k="tick"></span></footer>' +
+  '<footer class="tbl"><span class="left"><span class="rack" data-k="rack" aria-label="Balls on the table"></span><span class="chip" data-k="chip"></span></span><span class="last" data-k="tick"></span></footer>' +
   '<div class="banner" data-k="banner"></div>' +
   '<div class="moment" data-k="moment"><div class="sweep"></div><div><div class="lineup">' + [1, 2, 3, 4, 5, 6, 7].map((v, i) => ball(v).replace('<i ', '<i data-i="' + i + '" ')).join('') + '</div><div class="k" data-k="mk"></div><div class="w" data-k="mw"></div><div class="s" data-k="ms"></div><div class="n" data-k="mn"></div></div></div>' +
 '</div>';
