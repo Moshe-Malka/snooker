@@ -82,6 +82,84 @@
   // the visit in progress, in the log's form, or null
   const running = f => !f || f.over || !f.brkBalls || !f.brkBalls.length ? null : [f.turn, '', (f.fbRun ? '*' : '') + f.brkBalls.join('')];
 
+  /* ---------- shot by shot ----------
+     The visit log already holds every shot, so scoring needs no extra taps. In a visit, each ball of the break is
+     one potting shot (a leading '*' marks a free ball), and the visit's end is the shot that lost the table:
+     'm' a missed pot, 's' a safety, 'f' a foul, 'x' a foul and a miss. A frame won on the last ball ('w') or ended
+     with New frame ('c') adds no shot, and handing the table back after a foul ('a', 'r') is a choice, not a visit.
+     Pot success counts pots against missed pots only: a safety isn't a pot attempt, and a foul could be either. */
+  const END_SHOT = { m: 'miss', s: 'safety', f: 'foul', x: 'foulMiss' };
+  const choice = v => v && (v[1] === 'a' || v[1] === 'r');
+  // every shot of a frame's log, oldest first: { f: frame, visit: 1-based, p, k: pot|free|miss|safety|foul|foulMiss, v, onRed, pen }
+  function shotsOf(log, frameNo) {
+    const out = [];
+    let visit = 0;
+    for (const v of (log || [])) {
+      if (!Array.isArray(v) || choice(v)) continue;
+      visit++;
+      const p = v[0] ? 1 : 0, balls = String(v[2] || '');
+      let free = balls[0] === '*', prev = 0;
+      for (const c of balls) {
+        if (c < '1' || c > '7') continue;
+        const b = +c;
+        out.push({ f: frameNo || 0, visit, p, k: free ? 'free' : 'pot', v: b, onRed: prev === 1 && b > 1 });
+        free = false; prev = b;
+      }
+      const k = END_SHOT[v[1]];
+      if (k) out.push(k === 'foul' || k === 'foulMiss' ? { f: frameNo || 0, visit, p, k, pen: v[3] | 0 } : { f: frameNo || 0, visit, p, k });
+    }
+    return out;
+  }
+  const mkShot = () => ({ frames: 0, visits: 0, scoring: 0, pts: 0, shots: 0, pots: 0, missed: 0, safeties: 0, safeRated: 0, safeWon: 0,
+    fouls: 0, pen: 0, onRed: 0, blackOnRed: 0, best: 0 });
+  // Counts for both players from a list of frames, each { log } (a finished frame's result, or the frame in play with its
+  // running visit added). Frames without a log (saved before it existed) are left out.
+  function shotStats(frames) {
+    const st = [mkShot(), mkShot()];
+    let n = 0, visits = 0;
+    for (const fr of (frames || [])) {
+      const log = fr && fr.log;
+      if (!Array.isArray(log)) continue;
+      n++;
+      const vs = log.filter(v => Array.isArray(v) && !choice(v));
+      const played = [false, false];
+      vs.forEach((v, i) => {
+        const p = v[0] ? 1 : 0, s = st[p], pts = visitPoints(v), end = END_SHOT[v[1]];
+        const pots = String(v[2] || '').replace(/[^1-7]/g, '').length;
+        if (!pots && !end) return; // a frame ended with New frame before this player played
+        played[p] = true; visits++;
+        s.visits++; s.pts += pts; s.pots += pots; s.shots += pots + (end ? 1 : 0);
+        if (pts) { s.scoring++; if (pts > s.best) s.best = pts; }
+        for (const x of shotsOf([v])) if (x.onRed) { s.onRed++; if (x.v === 7) s.blackOnRed++; }
+        if (end === 'miss') s.missed++;
+        if (end === 'safety') {
+          s.safeties++;
+          const nx = vs[i + 1]; // the opponent's reply: a safety worked if it gave them nothing to score from
+          if (nx && (nx[0] ? 1 : 0) !== p && (visitPoints(nx) || END_SHOT[nx[1]])) { s.safeRated++; if (!visitPoints(nx)) s.safeWon++; }
+        }
+        if (end === 'foul' || end === 'foulMiss') { s.fouls++; s.pen += v[3] | 0; }
+      });
+      played.forEach((x, p) => { if (x) st[p].frames++; });
+    }
+    return { players: st, frames: n, visits };
+  }
+  // add b's counts into a (one player's), for totals across matches
+  function addShot(a, b) { for (const k in b) a[k] = k === 'best' ? Math.max(a[k] | 0, b[k] | 0) : (a[k] | 0) + (b[k] | 0); return a; }
+  // rates as fractions 0..1, or null where there is nothing to rate
+  const ratio = (a, b) => b ? a / b : null;
+  function shotRates(s) {
+    return { pot: ratio(s.pots, s.pots + s.missed), safety: ratio(s.safeWon, s.safeRated), perVisit: ratio(s.pts, s.visits),
+      avgBreak: ratio(s.pts, s.scoring), scoringVisits: ratio(s.scoring, s.visits), blackOnRed: ratio(s.blackOnRed, s.onRed) };
+  }
+  // a match's frames with logs, the one in play last (with its running visit)
+  function matchFrames(x) {
+    const out = (x.results || []).filter(r => r && Array.isArray(r.log)).map(r => ({ n: r.n, log: r.log }));
+    const f = x.frame;
+    if (f && !f.over && Array.isArray(f.log)) { const r = running(f); out.push({ n: x.frameNo, log: r ? f.log.concat([r]) : f.log }); }
+    else if (!f && x.live && Array.isArray(x.live.log)) out.push({ n: x.live.n, log: x.live.log }); // a saved, unfinished match
+    return out;
+  }
+
   // What the player at the table must hit next.
   function ballOn(f) {
     if (f.over) return null;
@@ -336,5 +414,5 @@
   }
 
   root.SnookerEngine = { BALLS, RED_COUNTS, newMatch, newFrame, apply, ballOn, remaining, canPot, fix, Store,
-    visitPoints, replay, running, packHist, unpackHist };
+    visitPoints, replay, running, packHist, unpackHist, shotsOf, shotStats, addShot, shotRates, mkShot, matchFrames };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

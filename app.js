@@ -388,12 +388,14 @@ function addPlayers(names) {
   LS.set('snk.players', names.filter(n => !/^Player [12]$/.test(n)).concat(list).slice(0, 40));
 }
 const hasProgress = m => m.frameNo > 1 || m.frame.scores[0] || m.frame.scores[1] || m.frame.fouls || m.frames[0] || m.frames[1];
+// the frame in play's visits, with the one running, so an unfinished match keeps its shots
+const liveLog = f => !f.over && Array.isArray(f.log) ? (E.running(f) ? f.log.concat([E.running(f)]) : f.log.slice()) : undefined;
 function saveHistory(m) {
   if (!hasProgress(m)) return;
   const list = (LS.get('snk.history') || []).filter(x => x && x.id !== m.started);
   list.unshift({ id: m.started || Date.now(), ended: Date.now(), names: m.names, bestOf: m.bestOf, reds: m.reds || 15, frames: m.frames,
     matchOver: m.matchOver, winner: m.matchOver ? m.matchWinner : null, highBreak: m.highBreak, results: m.results || [], stats: m.stats, big: m.big || [],
-    live: m.matchOver ? null : { s: m.frame.scores, n: m.frameNo } });
+    live: m.matchOver ? null : { s: m.frame.scores, n: m.frameNo, log: liveLog(m.frame) } });
   LS.set('snk.history', list.slice(0, 60));
 }
 function startNewMatch(o) {
@@ -456,6 +458,74 @@ function statsTable(x) { // x: a match state or a saved match
   return '<div><table class="stbl"><colgroup><col class="k"><col><col></colgroup><thead><tr><th></th><th title="' + esc(x.names[0]) + '">' + esc(x.names[0]) + '</th><th title="' + esc(x.names[1]) + '">' + esc(x.names[1]) + '</th></tr></thead><tbody>' +
     rows.map(([l, f, html]) => { const c = p => html ? f(p) : esc(f(p)); return '<tr><td>' + l + '</td><td>' + c(0) + '</td><td>' + c(1) + '</td></tr>'; }).join('') + '</tbody></table></div>';
 }
+// ---------- shot by shot: rates from every shot in the visit logs (no extra taps while scoring) ----------
+const pct = r => r === null ? '–' : Math.round(r * 100) + '%';
+const dec1 = r => r === null ? '–' : r.toFixed(1);
+const SHOT_NOTE = 'Pot success counts pots against missed pots, leaving out safeties and fouls. A safety works when the reply scores nothing.';
+// two players side by side: each value with a bar growing out from the middle, the better one lit
+function shotPanel(x) { // x: a match state or a saved match
+  const sh = E.shotStats(E.matchFrames(x));
+  if (!sh.frames || !sh.visits) return '';
+  const [a, b] = sh.players, ra = E.shotRates(a), rb = E.shotRates(b);
+  const of = (n, d) => d ? n + ' of ' + d : '';
+  const rows = [
+    ['Pot success', ra.pot, rb.pot, pct, 1, of(a.pots, a.pots + a.missed), of(b.pots, b.pots + b.missed)],
+    ['Safety success', ra.safety, rb.safety, pct, 1, of(a.safeWon, a.safeRated), of(b.safeWon, b.safeRated)],
+    ['Points per visit', ra.perVisit, rb.perVisit, dec1, 0],
+    ['Scoring visits', ra.scoringVisits, rb.scoringVisits, pct, 1, of(a.scoring, a.visits), of(b.scoring, b.visits)],
+    ['Black after a red', ra.blackOnRed, rb.blackOnRed, pct, 1, of(a.blackOnRed, a.onRed), of(b.blackOnRed, b.onRed)],
+    ['Shots played', a.shots, b.shots, String, 0],
+  ];
+  const body = rows.map(([l, va, vb, fmt, unit, da, db]) => {
+    const top = unit || Math.max(va || 0, vb || 0) || 1;
+    const w = v => v === null ? 0 : Math.max(0, Math.min(1, v / top));
+    const lead = va === null || vb === null || va === vb ? -1 : va > vb ? 0 : 1;
+    return '<div class="shr"><span class="v v0' + (lead === 0 ? ' up' : '') + '">' + esc(fmt(va)) + '</span><span class="l">' + l + '</span><span class="v v1' + (lead === 1 ? ' up' : '') + '">' + esc(fmt(vb)) + '</span>' +
+      '<span class="bar bar0"><i style="width:' + (w(va) * 100).toFixed(1) + '%"></i></span><span class="bar bar1"><i style="width:' + (w(vb) * 100).toFixed(1) + '%"></i></span>' +
+      (da || db ? '<small class="d d0">' + esc(da || '') + '</small><small class="d d1">' + esc(db || '') + '</small>' : '') + '</div>';
+  }).join('');
+  const per = sh.visits / sh.frames;
+  return '<section class="shots" aria-label="Shot by shot"><h4>Shot by shot</h4><div class="tlk"><span class="k0">' + esc(x.names[0]) + '</span><span class="k1">' + esc(x.names[1]) + '</span></div>' + body +
+    '<p class="shn">' + (sh.frames === 1 ? 'From 1 frame' : 'From ' + sh.frames + ' frames') + ', ' + dec1(per) + ' visits a frame. ' + SHOT_NOTE + '</p></section>';
+}
+// each named player across this match and the past matches on this device
+const plainName = n => !n || /^Player [12]$/.test(n);
+function careers() {
+  const m = store.get(), past = (LS.get('snk.history') || []).filter(x => x && x.names && x.id !== m.started);
+  const by = new Map();
+  for (const x of (hasProgress(m) ? [m] : []).concat(past)) {
+    const sh = E.shotStats(E.matchFrames(x)), win = x.matchOver ? (x.winner !== undefined ? x.winner : x.matchWinner) : null;
+    [0, 1].forEach(p => {
+      const name = String(x.names[p] || '').trim(); if (plainName(name)) return;
+      const k = name.toLocaleLowerCase();
+      let c = by.get(k);
+      if (!c) by.set(k, c = { name, matches: 0, won: 0, frames: 0, played: 0, hb: 0, b50: 0, b100: 0, breaks: 0, brkPts: 0, sh: E.mkShot() });
+      const st = (x.stats || [])[p] || {};
+      c.matches++; if (win === p) c.won++;
+      c.frames += (x.frames || [])[p] | 0; c.played += (x.results || []).filter(r => r && (r.w === 0 || r.w === 1)).length;
+      c.hb = Math.max(c.hb, (x.highBreak || [])[p] | 0); c.b50 += st.b50 | 0; c.b100 += st.b100 | 0; c.breaks += st.breaks | 0; c.brkPts += st.brkPts | 0;
+      E.addShot(c.sh, sh.players[p]);
+    });
+  }
+  return [...by.values()].sort((a, b) => b.matches - a.matches || a.name.localeCompare(b.name)).slice(0, 24);
+}
+function renderPlayers() {
+  const list = careers();
+  if (!list.length) return '';
+  return '<h3>Players</h3>' + list.map(c => {
+    const r = E.shotRates(c.sh), of = (n, d) => d ? n + ' of ' + d : '';
+    const tiles = [['Pot success', pct(r.pot), of(c.sh.pots, c.sh.pots + c.sh.missed)], ['Safety success', pct(r.safety), of(c.sh.safeWon, c.sh.safeRated)],
+      ['Average break', c.breaks ? (c.brkPts / c.breaks).toFixed(1) : '–', ''], ['Highest break', String(c.hb), ''],
+      ['Points per visit', dec1(r.perVisit), ''], ['Scoring visits', pct(r.scoringVisits), of(c.sh.scoring, c.sh.visits)],
+      ['50+ breaks', String(c.b50), ''], ['Centuries', String(c.b100), ''],
+      ['Black after a red', pct(r.blackOnRed), of(c.sh.blackOnRed, c.sh.onRed)], ['Fouls', String(c.sh.fouls), c.sh.pen ? c.sh.pen + ' points given away' : '']];
+    return '<details class="mcard pcard"><summary><span class="who">' + esc(c.name) + '</span><span class="res num">' + esc(pct(r.pot)) + '<small>pots</small></span>' +
+      '<span class="when">' + c.matches + (c.matches === 1 ? ' match' : ' matches') + ', ' + c.won + ' won · ' + c.frames + ' of ' + c.played + ' frames</span></summary>' +
+      '<div class="ptiles">' + tiles.map(([l, v, d]) => '<div><b class="num">' + esc(v) + '</b><span>' + l + '</span>' + (d ? '<small>' + esc(d) + '</small>' : '') + '</div>').join('') + '</div>' +
+      '<p class="shn">Shot figures come from frames scored since shot tracking began. ' + SHOT_NOTE + '</p></details>';
+  }).join('');
+}
+
 // ---------- frame timelines: each frame, visit by visit ----------
 // tlData: what each open-able frame chip shows, by key "card:frame" ("now:0", "p3:live")
 let tlData = {};
@@ -553,12 +623,13 @@ function renderHistory() {
   const nowM = Object.assign({}, m, { live: m.frame.over ? null : { s: m.frame.scores, n: m.frameNo } });
   $('histNow').innerHTML = hasProgress(m) ? '<h3>' + (m.matchOver ? 'Last match' : 'This match') + '</h3><div class="mcard">' +
     '<div class="who">' + esc(m.names[0]) + ' v ' + esc(m.names[1]) + '</div><div class="when">Frames ' + m.frames[0] + '–' + m.frames[1] + ' · Best of ' + m.bestOf + ' · ' + (m.reds || 15) + ' reds' + (m.matchOver ? '' : ' · frame ' + m.frameNo + ' in play') + '</div>' +
-    framesRow(m, 'now') + statsTable(nowM) + shareBtn('now') + '</div>' : '';
+    framesRow(m, 'now') + statsTable(nowM) + shotPanel(m) + shareBtn('now') + '</div>' : '';
+  $('histPlayers').innerHTML = renderPlayers();
   const list = histShown = (LS.get('snk.history') || []).filter(x => x && x.names && x.id !== m.started);
   $('histList').innerHTML = '<h3>Past matches</h3>' + (list.length ? list.map((x, i) => '<details class="mcard"><summary><span class="who">' +
     (x.winner === 0 ? '<span class="w">' + esc(x.names[0]) + '</span>' : esc(x.names[0])) + ' v ' + (x.winner === 1 ? '<span class="w">' + esc(x.names[1]) + '</span>' : esc(x.names[1])) +
     '</span><span class="res num">' + x.frames[0] + '–' + x.frames[1] + '</span><span class="when">' + dateText(x.ended) + ' · Best of ' + x.bestOf + ' · ' + x.reds + ' reds' + (x.matchOver ? '' : ' · unfinished') + '</span></summary>' +
-    framesRow(x, 'p' + i) + statsTable(x) + shareBtn(i) + '</details>').join('') : '<p class="empty">Finished matches show here, with each player\u2019s stats. They stay on this device.</p>');
+    framesRow(x, 'p' + i) + statsTable(x) + shotPanel(x) + shareBtn(i) + '</details>').join('') : '<p class="empty">Finished matches show here, with each player\u2019s stats. They stay on this device.</p>');
   $('histPrac').innerHTML = practiceSection();
 }
 let histShown = [];

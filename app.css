@@ -217,6 +217,34 @@ h1{font-family:var(--num);font-weight:800;font-size:clamp(40px,6.4vw,64px);line-
 .empty{color:var(--mute);padding:20px 0}
 .mshare{display:flex;justify-content:flex-end;margin-top:12px}
 .mshare .btn{flex:0 0 auto}
+/* shot by shot: two players face to face, bars growing out from the middle */
+.shots{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.shots h4{margin:0;font-family:var(--num);font-size:22px;font-weight:700;letter-spacing:.01em}
+.shots .tlk{justify-content:space-between}
+.shots .tlk .k1{flex-direction:row-reverse}
+.shr{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"va l vb" "ba ba bb" "da . db";column-gap:12px;align-items:baseline;padding:10px 0 9px;border-top:1px solid var(--line)}
+.shots .tlk+.shr{margin-top:10px}
+.shr .v{font-family:var(--num);font-size:24px;font-weight:600;line-height:1.1;color:var(--mute);font-variant-numeric:tabular-nums}
+.shr .v0{grid-area:va}.shr .v1{grid-area:vb;text-align:end}
+.shr .v.up{color:var(--ivory)}.shr .v1.up{color:var(--chalk2)}
+.shr .l{grid-area:l;font-size:14px;font-weight:500;color:var(--mute);text-align:center;white-space:nowrap}
+.shr .bar{display:flex;height:5px;margin-top:7px;border-radius:5px;background:rgba(245,240,228,.06);overflow:hidden}
+.shr .bar0{grid-area:ba;justify-content:flex-end;margin-right:2px}.shr .bar1{grid-area:bb;margin-left:2px}
+.shr .bar i{display:block;height:100%;border-radius:5px;background:rgba(245,240,228,.75);transition:width .5s var(--ease)}
+.shr .bar1 i{background:var(--chalk)}
+.shr .d{font-size:13px;color:var(--faint);margin-top:5px;font-variant-numeric:tabular-nums}
+.shr .d0{grid-area:da}.shr .d1{grid-area:db;text-align:end}
+.shn{margin:10px 0 2px;font-size:13px;line-height:1.4;color:var(--faint)}
+/* players: everyone named, across every match on this device */
+.pcard .res{display:flex;align-items:baseline;gap:5px}
+.pcard .res small{font-family:var(--ui);font-size:13px;font-weight:500;color:var(--faint)}
+.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:14px}
+.ptiles>div{display:grid;align-content:start;gap:2px;padding:11px 12px;border-radius:14px;background:rgba(0,0,0,.22);border:1px solid var(--line);min-width:0}
+.ptiles b{font-size:28px;font-weight:700;line-height:1.05}
+.ptiles span{font-size:13px;font-weight:600;color:var(--mute)}
+.ptiles small{font-size:12px;color:var(--faint);overflow-wrap:anywhere}
+@media(max-width:360px){.ptiles{grid-template-columns:repeat(2,minmax(0,1fr))}.shr .v{font-size:21px}.shr .l{font-size:13px}}
+@media(min-width:1200px) and (min-height:700px){.shr .l,.ptiles span{font-size:15px}.shn{font-size:14px}}
 
 /* rules guide: a card per rule, two or three across on wide screens and TVs */
 #rules{min-height:100%}
