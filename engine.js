@@ -87,7 +87,10 @@
      one potting shot (a leading '*' marks a free ball), and the visit's end is the shot that lost the table:
      'm' a missed pot, 's' a safety, 'f' a foul, 'x' a foul and a miss. A frame won on the last ball ('w') or ended
      with New frame ('c') adds no shot, and handing the table back after a foul ('a', 'r') is a choice, not a visit.
-     Pot success counts pots against missed pots only: a safety isn't a pot attempt, and a foul could be either. */
+     Pot success counts pots against missed pots only: a safety isn't a pot attempt, and a foul could be either.
+     Several reds can go down on one shot (each scores 1, then one colour is on). A red can only follow a red, or a free
+     ball taken as a red, on the same shot, so a '1' straight after a '1' is that shot again: its pot gets n, the balls it
+     potted, and counts as one shot. */
   const END_SHOT = { m: 'miss', s: 'safety', f: 'foul', x: 'foulMiss' };
   const choice = v => v && (v[1] === 'a' || v[1] === 'r');
   // every shot of a frame's log, oldest first: { f: frame, visit: 1-based, p, k: pot|free|miss|safety|foul|foulMiss, v, onRed, pen }
@@ -98,11 +101,13 @@
       if (!Array.isArray(v) || choice(v)) continue;
       visit++;
       const p = v[0] ? 1 : 0, balls = String(v[2] || '');
-      let free = balls[0] === '*', prev = 0;
+      let free = balls[0] === '*', prev = 0, last = null;
       for (const c of balls) {
         if (c < '1' || c > '7') continue;
         const b = +c;
-        out.push({ f: frameNo || 0, visit, p, k: free ? 'free' : 'pot', v: b, onRed: prev === 1 && b > 1 });
+        if (b === 1 && prev === 1 && last) { last.n++; continue; } // another red on the same shot
+        last = { f: frameNo || 0, visit, p, k: free ? 'free' : 'pot', v: b, n: 1, onRed: prev === 1 && b > 1 };
+        out.push(last);
         free = false; prev = b;
       }
       const k = END_SHOT[v[1]];
@@ -110,6 +115,8 @@
     }
     return out;
   }
+  // the potting shots in a visit's balls: a run of reds on one shot is one
+  const potShots = balls => String(balls || '').replace(/[^1-7]/g, '').replace(/1{2,}/g, '1').length;
   const mkShot = () => ({ frames: 0, visits: 0, scoring: 0, pts: 0, shots: 0, pots: 0, missed: 0, safeties: 0, safeRated: 0, safeWon: 0,
     fouls: 0, pen: 0, onRed: 0, blackOnRed: 0, best: 0 });
   // Counts for both players from a list of frames, each { log } (a finished frame's result, or the frame in play with its
@@ -125,7 +132,7 @@
       const played = [false, false];
       vs.forEach((v, i) => {
         const p = v[0] ? 1 : 0, s = st[p], pts = visitPoints(v), end = END_SHOT[v[1]];
-        const pots = String(v[2] || '').replace(/[^1-7]/g, '').length;
+        const pots = potShots(v[2]);
         if (!pots && !end) return; // a frame ended with New frame before this player played
         played[p] = true; visits++;
         s.visits++; s.pts += pts; s.pots += pots; s.shots += pots + (end ? 1 : 0);
@@ -184,6 +191,14 @@
     return f.colour; // colours phase or re-spotted black
   }
 
+  // Reds potted on the shot just played, while a colour is on: 2 or more when several went down together.
+  function shotReds(f) {
+    if (!f || f.over || f.phase !== 'reds' || !f.onColour || !Array.isArray(f.brkBalls)) return 0;
+    let n = 0;
+    for (let i = f.brkBalls.length - 1; i >= 0 && f.brkBalls[i] === 1; i--) n++;
+    return n;
+  }
+
   function remaining(f) {
     if (f.over) return 0;
     if (f.phase === 'reds') return f.reds * 8 + 27 + (f.onColour ? 7 : 0);
@@ -194,7 +209,7 @@
   function canPot(f, v) {
     if (f.over) return false;
     if (f.phase === 'reds') {
-      if (v === 1) return f.reds > 0;          // a red, or another red in the same shot
+      if (v === 1) return f.reds > 0;          // a red, or another red on the same shot, while any are left
       return f.onColour;                        // any colour after a red
     }
     return v === f.colour;
@@ -264,10 +279,12 @@
         if (f.over) return { state, error: 'Frame over. Press New frame' };
         if (!canPot(f, v)) {
           const on = ballOn(f);
+          if (v === 1) return { state, error: 'No reds left. ' + (on === 'colour' ? 'A colour is on' : BALLS[on].n + ' is on') };
           return { state, error: on === 'red' ? 'A red is on' : on === 'colour' ? 'A colour is on'
             : BALLS[on].n + ' is on' };
         }
         clearFoul(f);
+        const extra = v === 1 && f.onColour; // another red on the shot just played
         addPoints(m, p, v, v);
         if (f.phase === 'reds') {
           if (v === 1) { f.reds--; f.onColour = true; }
@@ -277,7 +294,8 @@
         } else { // re-spotted black
           finishFrame(m, p);
         }
-        m.last = name(m, p) + ' potted ' + BALLS[v].n.toLowerCase() + ' (+' + v + ')';
+        m.last = extra ? name(m, p) + ' potted ' + shotReds(f) + ' reds on one shot (+1). Now a colour'
+          : name(m, p) + ' potted ' + BALLS[v].n.toLowerCase() + ' (+' + v + ')';
         return { state: m };
       }
       case 'miss': {
@@ -431,6 +449,6 @@
     };
   }
 
-  root.SnookerEngine = { BALLS, RED_COUNTS, newMatch, newFrame, apply, ballOn, remaining, canPot, fix, Store,
+  root.SnookerEngine = { BALLS, RED_COUNTS, newMatch, newFrame, apply, ballOn, remaining, canPot, shotReds, fix, Store,
     visitPoints, replay, running, packHist, unpackHist, shotsOf, shotStats, addShot, shotRates, mkShot, matchFrames, isMaximum, maximums, MAX_BALLS };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

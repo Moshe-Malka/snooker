@@ -129,6 +129,8 @@ h1{font-family:var(--num);font-weight:800;font-size:clamp(40px,6.4vw,64px);line-
 .ball.red .lbl b{font-size:28px}.ball.red .lbl small{font-size:13px;color:var(--mute)}
 .ball:active{transform:scale(.94)}
 .ball.off{opacity:.22;filter:saturate(.35)}
+.ball.red.extra{border-style:dashed;background:rgba(200,16,46,.06)}
+.ball.red.extra .b{opacity:.6}
 .ball.next::after{content:"";position:absolute;inset:50% auto auto 50%;width:min(100%,100cqh,96px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 3px var(--chalk),0 0 22px 4px rgba(90,169,255,.45);animation:pulse 1.8s ease-in-out infinite}
 .ball.red.next::after{inset:-1px;width:auto;transform:none;aspect-ratio:auto;border-radius:999px}
 .ball.hit .b{animation:hit .38s var(--ease)}

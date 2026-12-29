@@ -354,6 +354,8 @@ function status(m) {
   if (f.phase === 'black') return 'Re-spotted black';
   const lead = Math.abs(f.scores[0] - f.scores[1]), rem = E.remaining(f);
   if (lead > rem) return short(m.names[f.scores[0] < f.scores[1] ? 0 : 1]) + ' needs snookers';
+  const sr = E.shotReds(f);
+  if (sr > 1) return sr + ' reds on one shot';
   return null;
 }
 // counts a number up to its new value, the way a broadcast board does
@@ -409,12 +411,15 @@ function renderScorer() {
   if ($('ctx').innerHTML !== ctx) $('ctx').innerHTML = ctx;
   $('pad').classList.toggle('foulmode', foulArmed);
   const onNum = typeof on === 'number' ? on : 0;
+  // after a red the red key stays live for more reds on the same shot (never more than are left), marked as such
+  const sameShot = E.shotReds(f) > 0 && f.reds > 0;
   for (const b of $('pad').children) {
     const v = +b.dataset.v;
     b.classList.toggle('off', !foulArmed && !E.canPot(f, v));
+    b.classList.toggle('extra', !foulArmed && v === 1 && sameShot);
     b.classList.toggle('next', !foulArmed && (on === v || (on === 'red' && v === 1)));
     const sm = b.querySelector('small');
-    sm.textContent = foulArmed ? 'Foul ' + Math.max(4, v, onNum) : v === 1 ? (f.phase === 'reds' ? f.reds + ' on the table · 1 point' : 'All potted') : BALLS[v].n;
+    sm.textContent = foulArmed ? 'Foul ' + Math.max(4, v, onNum) : v === 1 ? (f.phase !== 'reds' ? 'All potted' : !f.reds ? 'None left' : sameShot ? 'Same shot +1 · ' + f.reds + ' left' : f.reds + ' on the table · 1 point') : BALLS[v].n;
   }
   $('kFoul').classList.toggle('armed', foulArmed);
   $('kFoul').textContent = foulArmed ? 'Cancel' : 'Foul';
