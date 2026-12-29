@@ -269,7 +269,7 @@ function setNum(el, to) {
   cancelAnimationFrame(el._raf);
   if (reduced() || to < from || to - from > 60) { el.textContent = to; return; }
   const t0 = performance.now(), dur = 320;
-  const step = t => { const k = Math.min(1, (t - t0) / dur); el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) el._raf = requestAnimationFrame(step); };
+  const step = t => { const k = Math.max(0, Math.min(1, (t - t0) / dur)); // a frame can start just before t0 el.textContent = Math.round(from + (to - from) * (1 - (1 - k) ** 3)); if (k < 1) el._raf = requestAnimationFrame(step); };
   el._raf = requestAnimationFrame(step);
   el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
 }
