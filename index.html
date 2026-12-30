@@ -63,7 +63,7 @@
       <div id="suPicks"></div>
       <div class="row" style="margin-top:18px">
         <div><label for="suBo">Match length</label><select id="suBo"></select></div>
-        <div><label for="suReds">Reds</label><select id="suReds"><option value="15">15 reds</option><option value="10">10 reds</option><option value="6">6 reds</option></select></div>
+        <div><label for="suReds">Reds</label><select id="suReds"><option value="15">15 reds</option><option value="10">10 reds</option><option value="6">6 reds</option><option value="3">3 reds</option></select></div>
       </div>
       <p class="note err" id="suNote" role="alert"></p>
       <button class="btn pri sugo" id="suGo" type="submit">Start match</button>
@@ -110,7 +110,7 @@
     <datalist id="plist"></datalist>
     <div class="row" style="margin-top:10px">
       <div><label for="bo">Match length</label><select id="bo"></select></div>
-      <div><label for="reds">Reds</label><select id="reds"><option value="15">15 reds</option><option value="10">10 reds</option><option value="6">6 reds</option></select></div>
+      <div><label for="reds">Reds</label><select id="reds"><option value="15">15 reds</option><option value="10">10 reds</option><option value="6">6 reds</option><option value="3">3 reds</option></select></div>
     </div>
     <p class="note" id="redsNote"></p>
     <div class="row" style="margin-top:10px"><button class="btn pri" id="saveSet" type="button">Save</button><a class="btn" href="#history" id="statsLink" style="display:grid;place-items:center;text-decoration:none">Stats and past matches</a></div>
@@ -129,6 +129,8 @@
     <h3>Table</h3>
     <div class="row"><button class="btn" id="swapTurn" type="button">Give the table to the other player</button><button class="btn" id="kRedOff" type="button">Take a red off (no points)</button></div>
     <div class="row" style="margin-top:10px"><button class="btn" id="kNew" type="button">End this frame</button><button class="btn dan" id="resetMatch" type="button">New match</button></div>
+    <div class="row" style="margin-top:10px"><button class="btn dan" id="kEndMatch" type="button">End match early</button></div>
+    <p class="note" id="endMatchNote">The frame in play goes to the player ahead on points. The match then goes to whoever has more frames.</p>
     <div class="row" style="margin-top:10px"><a class="btn" href="#rules" id="rulesLink" style="display:grid;place-items:center;text-decoration:none">Rules guide</a></div>
     <h3>Keypad keys</h3>
     <div style="overflow-x:auto"><table class="keys"><tbody>

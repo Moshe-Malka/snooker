@@ -13,7 +13,7 @@
 
   const clone = s => JSON.parse(JSON.stringify(s));
 
-  const RED_COUNTS = [6, 10, 15];
+  const RED_COUNTS = [3, 6, 10, 15];
   const redCount = r => RED_COUNTS.includes(r | 0) ? r | 0 : 15;
   const mkStats = () => ({ pots: 0, fouls: 0, pen: 0, safeties: 0, misses: 0, freeBalls: 0, breaks: 0, brkPts: 0, b50: 0, b100: 0 });
 
@@ -390,6 +390,16 @@
         if (f.afterFoul && f.snap && to === f.snap.turn && to !== p) logVisit(m, 'a');
         else if (f.brkBalls.length) logVisit(m, 'm');
         endBreak(m); clearFoul(f); f.turn = to; f.onColour = false; moveToColoursIfNoReds(f);
+        return { state: m };
+      }
+      case 'endMatch': { // end the match early: the frame in play goes to the player ahead on points, then the frames decide
+        if (m.matchOver) return { state, error: 'The match is over' };
+        if (!f.over) { const s = f.scores; finishFrame(m, s[0] === s[1] ? null : (s[0] > s[1] ? 0 : 1), 'c'); }
+        if (!m.matchOver) {
+          if (m.frames[0] === m.frames[1]) return { state, error: 'Frames are level, so there is no winner yet. Play on, or end this frame first' };
+          m.matchOver = true; m.matchWinner = m.frames[0] > m.frames[1] ? 0 : 1;
+        }
+        m.last = name(m, m.matchWinner) + ' wins the match (ended early)';
         return { state: m };
       }
       default: return { state, error: 'Unknown action' };

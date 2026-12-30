@@ -100,12 +100,12 @@ const Sound = (() => {
     const dur = secs || 4.5, sr = c.sampleRate, len = Math.floor(sr * dur), buf = c.createBuffer(2, len, sr);
     for (let ch = 0; ch < 2; ch++) {
       const d = buf.getChannelData(ch);
-      const claps = Math.floor(dur * 140);
+      const claps = Math.floor(dur * 90);
       for (let k = 0; k < claps; k++) {
         // more claps early, tailing off: a swell then a fade
         const u = Math.random(), t = Math.min(dur - 0.08, (u ** 1.6) * dur);
         const start = Math.floor(t * sr), n = Math.floor(sr * (0.012 + Math.random() * 0.02));
-        const amp = (0.25 + Math.random() * 0.5) * Math.min(1, t * 3) * (1 - t / dur * 0.85);
+        const amp = (0.15 + Math.random() * 0.3) * Math.min(1, t * 3) * (1 - t / dur * 0.85);
         let lp = 0; const tone = 0.3 + Math.random() * 0.5; // how bright each pair of hands is
         for (let i = 0; i < n && start + i < len; i++) {
           const x = Math.random() * 2 - 1; lp += (x - lp) * tone;
@@ -113,10 +113,10 @@ const Sound = (() => {
         }
       }
     }
-    const src = c.createBufferSource(), hp = c.createBiquadFilter(), pk = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (at || 0);
-    src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 500; pk.type = 'peaking'; pk.frequency.value = 2200; pk.gain.value = 5; pk.Q.value = 0.8;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.25); g.gain.setValueAtTime(0.55, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(hp).connect(pk).connect(g).connect(c.destination); src.start(t);
+    const src = c.createBufferSource(), hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + (at || 0);
+    src.buffer = buf; hp.type = 'highpass'; hp.frequency.value = 400; lp.type = 'lowpass'; lp.frequency.value = 3500; lp.Q.value = 0.5;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.4); g.gain.setValueAtTime(0.25, t + dur * 0.55); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(hp).connect(lp).connect(g).connect(c.destination); src.start(t);
   }
 })();
 const buzz = p => { if (prefs.buzz && navigator.vibrate) try { navigator.vibrate(p); } catch (e) {} };
@@ -479,6 +479,19 @@ $('optBuzz').onchange = e => { prefs.buzz = e.target.checked; savePrefs(); buzz(
 $('optAwake').onchange = e => { prefs.awake = e.target.checked; savePrefs(); keepAwake(prefs.awake); };
 $('swapTurn').onclick = () => { run({ t: 'turn', p: store.get().frame.turn ^ 1 }); closeSheet(); };
 $('resetMatch').onclick = () => { closeSheet(); location.hash = '#setup'; }; // this match is kept until the new one starts
+// end the match early: two taps, like "End this frame", so it can't happen by accident
+let endArmed = 0, endTimer = 0;
+function disarmEndMatch() { endArmed = 0; clearTimeout(endTimer); const b = $('kEndMatch'); b.classList.remove('warn'); b.textContent = 'End match early'; }
+$('kEndMatch').onclick = () => {
+  if (store.get().matchOver) { disarmEndMatch(); return; }
+  if (Date.now() - endArmed > 4000) {
+    endArmed = Date.now(); const b = $('kEndMatch');
+    b.classList.add('warn'); b.textContent = 'Tap again to end the match';
+    clearTimeout(endTimer); endTimer = setTimeout(disarmEndMatch, 4000);
+    buzz(20); return;
+  }
+  disarmEndMatch(); closeSheet(); run({ t: 'endMatch' });
+};
 
 
 // ---------- saved players, past matches, stats ----------
@@ -1073,7 +1086,7 @@ function sanitize(x) {
   const f = x.frame, s = a => Array.isArray(a) && a.length >= 2 ? a : [0, 0];
   const phase = ['reds', 'colours', 'black'].includes(f.phase) ? f.phase : 'reds';
   return { names: s(x.names).slice(0, 2).map(v => String(v ?? '').slice(0, 24)), bestOf: n(x.bestOf, 1, 99), frames: s(x.frames).slice(0, 2).map(v => n(v, 0, 99)),
-    reds: [6, 10, 15].includes(+x.reds) ? +x.reds : 15,
+    reds: [3, 6, 10, 15].includes(+x.reds) ? +x.reds : 15,
     frameNo: n(x.frameNo, 1, 999), highBreak: s(x.highBreak).slice(0, 2).map(v => n(v, 0, 999)), matchOver: !!x.matchOver, matchWinner: x.matchWinner === 1 ? 1 : 0,
     last: String(x.last ?? '').slice(0, 80),
     frame: { scores: s(f.scores).slice(0, 2).map(v => n(v, 0, 999)), reds: n(f.reds, 0, 15), turn: f.turn === 1 ? 1 : 0, onColour: !!f.onColour, colour: n(f.colour, 2, 7), phase,
