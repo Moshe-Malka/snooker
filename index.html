@@ -4,10 +4,18 @@
 <meta charset="utf-8">
 <meta name="snooker-host" content="static">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Snooker scorer</title>
-<meta name="claude:search" content="A snooker scoring app: tap the balls, fouls, free balls, safeties, end turn and undo on a phone or a number pad at the table, and a TV shows a live match scoreboard with scores, frames, the current break, the ball on and the balls left. The TV pairs by a four-letter code or a QR code. It keeps match history and player stats on the device. Dark baize look with lit snooker balls, in the style of a broadcast scoreboard. Also called a snooker score counter or frame scorer.">
+<title>Snookd</title>
+<meta name="description" content="Snookd: score snooker from the table and watch it on the TV. Tap the balls on your phone or a number pad. Free, no sign-up.">
+<meta name="claude:search" content="Snookd, a snooker scoring app: tap the balls, fouls, free balls, safeties, end turn and undo on a phone or a number pad at the table, and a TV shows a live match scoreboard with scores, frames, the current break, the ball on and the balls left. The TV pairs by a four-letter code or a QR code. It keeps match history and player stats on the device. Dark baize look with lit snooker balls, in the style of a broadcast scoreboard. Also called a snooker score counter or frame scorer.">
+<meta name="application-name" content="Snookd">
+<meta name="apple-mobile-web-app-title" content="Snookd">
+<meta property="og:site_name" content="Snookd">
+<meta property="og:title" content="Snookd">
+<meta property="og:description" content="Score snooker from the table. Watch it on the TV.">
 <meta name="theme-color" content="#08140f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23c8102e'/%3E%3Ccircle cx='11' cy='10' r='3.5' fill='%23fff' opacity='.7'/%3E%3C/svg%3E">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/saira-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
@@ -17,7 +25,7 @@
   <div class="hwrap">
     <div class="hero" id="hero" aria-hidden="true"><div class="cloth"></div><div class="rk" id="rk"></div></div>
     <div>
-      <div class="brand"><i class="b"></i>Snooker scorer</div>
+      <div class="brand"><img class="mk" src="icon.svg" alt="" width="34" height="34"><span class="wm">Snook<b>d</b></span></div>
       <h1>Score from the table. Watch it on the TV.</h1>
       <p class="lede">Tap the balls on your phone or a number pad. Fouls, the colours and the re-spotted black are worked out for you, and the TV shows the match.</p>
       <nav class="choices">
@@ -226,7 +234,7 @@
 <div class="pair" id="pair">
   <div class="pw">
     <div>
-      <div class="brand"><i class="b"></i>Snooker scorer</div>
+      <div class="brand"><img class="mk" src="icon.svg" alt="" width="34" height="34"><span class="wm">Snook<b>d</b></span></div>
       <h2 style="margin-top:3vh" class="pairon">Pair this screen</h2>
       <h2 style="margin-top:3vh" class="pairoff">Score on this screen</h2>
       <p class="pairon">On the phone keeping score, open the menu and type this code, or scan the QR code.</p>

@@ -1,4 +1,4 @@
-/* Snooker scorer: app shell. Views by hash: home, #setup / #setup-solo (who's playing, before a match), #scorer (phone keypad), #tv / #tv-CODE (TV board),
+/* Snookd: app shell. Views by hash: home, #setup / #setup-solo (who's playing, before a match), #scorer (phone keypad), #tv / #tv-CODE (TV board),
    #solo (board driven by this device's keys), #history (stats), #rules (rules guide). Scoring rules live in engine.js. */
 {
 'use strict';
@@ -763,8 +763,8 @@ async function shareMatch(x, when, from) {
 }
 function sendShare(s, blob) {
   const file = blob && typeof File === 'function' ? new File([blob], s.name + '.png', { type: 'image/png' }) : null;
-  if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: 'Match report', text: s.text });
-  return navigator.share({ title: 'Match report', text: s.text });
+  if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: 'Snookd match report', text: s.text });
+  return navigator.share({ title: 'Snookd match report', text: s.text });
 }
 function shareNote(t, k) { $('shareNote').textContent = t; $('shareNote').className = 'note' + (k ? ' ' + k : ''); }
 function openShare(s) {
@@ -975,7 +975,7 @@ $('dAgain').onclick = () => { drillRun.load(P.start(drillRun.get().id), []); dri
 
 // ---------- TV board ----------
 const BOARD = '<div class="board">' +
-  '<header class="bh"><span data-k="meta"></span><span class="ctl"><button type="button" class="ghost" data-snd>Turn sound on</button><button type="button" class="ghost" data-fs>Full screen</button><span class="live" data-k="live"></span></span></header>' +
+  '<header class="bh"><span class="bl"><img class="mk" src="icon.svg" alt="" width="40" height="40"><span class="wm">Snook<b>d</b></span><span class="sep" aria-hidden="true"></span><span data-k="meta"></span></span><span class="ctl"><button type="button" class="ghost" data-snd>Turn sound on</button><button type="button" class="ghost" data-fs>Full screen</button><span class="live" data-k="live"></span></span></header>' +
   '<section class="sb">' +
     [0, 1].map(p => (p ? '<div class="mid"><div class="fr"><span data-k="f0"></span><small data-k="bo"></small><span data-k="f1"></span></div><div class="lb">Frames</div></div>' : '') +
       '<div class="bp' + (p ? ' r' : '') + '" data-p="' + p + '"><div class="nmrow"><i class="b cue"></i><span class="nm"></span></div><div class="sc">0</div><div class="ex">High break <b class="hb">0</b></div></div>').join('') +
@@ -1312,7 +1312,7 @@ function route() {
   if (v !== 'scorer') $('sheet').classList.remove('on');
   if (changed) $('shareSheet').classList.remove('on');
   if (v !== 'tv') $('pair').classList.remove('on');
-  document.title = v === 'tv' ? 'Snooker scorer · TV' : 'Snooker scorer';
+  document.title = v === 'tv' ? 'Snookd · TV' : 'Snookd';
   if (v === 'tv') {
     let c = cleanCode(h.slice(3));
     if (c.length < 4) { c = LS.get('snk.tvcode') || newCode(); LS.set('snk.tvcode', c); location.replace('#tv-' + c); return; }

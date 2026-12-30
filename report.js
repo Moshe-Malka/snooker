@@ -1,4 +1,4 @@
-/* Snooker scorer: the match report. A plain-text summary and a picture of the result.
+/* Snookd: the match report. A plain-text summary and a picture of the result.
    Plain script: defines SnookerReport on the global object (and module.exports in Node, for the tests).
    data() and text() are pure; png() draws the report card on a canvas in the browser. */
 (function (root) {
@@ -74,14 +74,14 @@
       else for (const p of [0, 1]) L.push(d.names[p] + ': ' + breaksText(lists[p], counts[p]));
     }
     L.push('');
-    L.push('Scored with Snooker scorer');
+    L.push('Scored with Snookd');
     return L.join('\n');
   }
 
-  // a file name like "snooker-sam-v-alex-28-dec-2026"
+  // a file name like "snookd-sam-v-alex-28-dec-2026"
   function fileName(d) {
     const slug = s => String(s).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/, '');
-    return ['snooker', slug(d.names[0]) || 'player-1', 'v', slug(d.names[1]) || 'player-2', slug(d.date)].filter(Boolean).join('-');
+    return ['snookd', slug(d.names[0]) || 'player-1', 'v', slug(d.names[1]) || 'player-2', slug(d.date)].filter(Boolean).join('-');
   }
 
   // ---------- the report card picture (browser only) ----------
@@ -124,6 +124,21 @@
     g.fillStyle = hi; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
 
+  // the app icon: a cue ball snookered behind the black, the red beyond (as in icon.svg)
+  const RED = '#f0364c';
+  function mark(g, x, y, s) {
+    g.save();
+    rr(g, x, y, s, s, s * 0.24); g.clip();
+    const cl = g.createRadialGradient(x + s / 2, y + s * 0.08, 0, x + s / 2, y + s * 0.08, s * 1.05);
+    cl.addColorStop(0, '#1b5a3c'); cl.addColorStop(0.55, '#0d2f20'); cl.addColorStop(1, '#07130e');
+    g.fillStyle = cl; g.fillRect(x, y, s, s);
+    ballAt(g, x + s * 0.703, y + s * 0.258, s * 0.117, '#e11937', '#4f0512');
+    ballAt(g, x + s * 0.527, y + s * 0.453, s * 0.164, '#2b2f2d', '#030404');
+    ballAt(g, x + s * 0.32, y + s * 0.707, s * 0.1875, '#fbf7ec', '#a9a290');
+    g.restore();
+    g.save(); g.strokeStyle = 'rgba(245,240,228,.16)'; g.lineWidth = 2; rr(g, x, y, s, s, s * 0.24); g.stroke(); g.restore();
+  }
+
   function draw(cv, d) {
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
@@ -138,8 +153,10 @@
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
 
     // brand and date
-    ballAt(g, PAD + 12, 104, 12, C.ivory, '#b9b2a0');
-    g.fillStyle = C.mute; g.font = '600 30px ' + UI; g.textAlign = 'left'; g.fillText('Snooker scorer', PAD + 40, 115);
+    mark(g, PAD, 76, 54);
+    g.textAlign = 'left'; g.font = '800 50px ' + NUM; g.fillStyle = C.ivory; g.fillText('Snook', PAD + 72, 120);
+    g.fillStyle = RED; g.fillText('d', PAD + 72 + g.measureText('Snook').width, 120);
+    g.fillStyle = C.mute;
     g.textAlign = 'right'; g.font = '500 30px ' + UI; g.fillText(d.date, W - PAD, 115);
 
     // title and match
@@ -220,7 +237,7 @@
 
     // foot
     g.fillStyle = C.line; g.fillRect(PAD, H - 80, pw, 2);
-    g.textAlign = 'left'; g.fillStyle = C.faint; g.font = '500 26px ' + UI; g.fillText('Scored with Snooker scorer. Free, no sign-up.', PAD, H - 34);
+    g.textAlign = 'left'; g.fillStyle = C.faint; g.font = '500 26px ' + UI; g.fillText('Scored with Snookd. Free, no sign-up.', PAD, H - 34);
     const bx = W - PAD - 12;
     [7, 6, 5, 4, 3, 2, 1].forEach((v, i) => ballAt(g, bx - i * 30, H - 43, 11, BALL_C[v], BALL_D[v]));
     return cv;
